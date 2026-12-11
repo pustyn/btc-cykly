@@ -2,7 +2,7 @@
 //  BTC Cykly - Service Worker (offline režim)
 // ===========================================
 // Po každé změně souborů aplikace zvedni verzi v CACHE_NAME, jinak se uživatelům nová verze nenačte.
-const CACHE_NAME = 'btc-cykly-v2.1.0';
+const CACHE_NAME = 'btc-cykly-v2.2.0';
 const ASSETS = [
   './', './index.html', './app.css', './app.js', './forecast.js', './data.js', './manifest.json',
   './icons/icon-32.png', './icons/icon-48.png', './icons/icon-64.png', './icons/icon-128.png',

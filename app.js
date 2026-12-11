@@ -30,7 +30,7 @@ const DEFAULTS = {
   ath: '2025-10-06', cycleCount: 6, bull: 1064, bear: 364,
   theme: 'dark', size: 'normal',
   notif: true, notifZone: true, dnd: true, tray: true, autostart: false,
-  range: 'c3', layers: { pl: true, rp: true, w200: false, zones: true, halv: true, scen: true },
+  range: 'c3', custom: null, lastPreset: 'c3', layers: { pl: true, rp: true, w200: false, zones: true, halv: true, scen: true },
 };
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -261,6 +261,47 @@ const RANGES = {
   now: () => [dn('2022-01-01'), dn('2030-12-31')], fut: () => [dn('2024-01-01'), todayDn() + 600],
   pl: () => [dn('2010-07-18'), dn('2040-12-31')], mini: () => [todayDn() - 640, todayDn() + 380],
 };
+if (S.range !== 'custom' && !RANGES[S.range]) S.range = 'c3';
+if (S.range === 'custom' && !(Array.isArray(S.custom) && S.custom.length === 2)) S.range = S.lastPreset && RANGES[S.lastPreset] ? S.lastPreset : 'c3';
+
+// Pohled grafu = přednastavený rozsah, nebo vlastní (přiblížení, posun, pole Od / Do)
+const V_MIN = dn('2010-07-18'), V_MAX = dn('2045-12-31'), SPAN_MIN = 14;
+const isoDay = n => dObj(n).toISOString().slice(0, 10);
+function clampView(a, b) {
+  const span = Math.round(Math.max(SPAN_MIN, Math.min(V_MAX - V_MIN, b - a)));
+  a = Math.round(a); if (a < V_MIN) a = V_MIN; if (a + span > V_MAX) a = V_MAX - span;
+  return [a, a + span];
+}
+let miniView = null, saveTimer = null, rafPending = false;
+const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); };
+const redraw = () => { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; drawCharts(); }); } };
+const VIEWS = {
+  bigChart: {
+    get: () => S.range === 'custom' ? clampView(dn(S.custom[0]), dn(S.custom[1])) : RANGES[S.range](),
+    set: (a, b) => { [a, b] = clampView(a, b); if (S.range !== 'custom') S.lastPreset = S.range; S.range = 'custom'; S.custom = [isoDay(a), isoDay(b)]; saveSoon(); syncRange(); },
+    reset: () => { S.range = S.lastPreset && RANGES[S.lastPreset] ? S.lastPreset : 'c3'; save(); syncRange(); },
+  },
+  miniChart: {
+    get: () => miniView || RANGES.mini(),
+    set: (a, b) => { miniView = clampView(a, b); syncRange(); },
+    reset: () => { miniView = null; syncRange(); },
+  },
+};
+function syncRange() {
+  $('rangeBtns').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === S.range));
+  const [a, b] = VIEWS.bigChart.get(), f = $('viewFrom'), t = $('viewTo');
+  if (document.activeElement !== f) f.value = isoDay(a);
+  if (document.activeElement !== t) t.value = isoDay(b);
+  $('zoomReset').hidden = S.range !== 'custom';
+  $('miniReset').hidden = !miniView;
+  redraw();
+}
+// k < 1 přiblíží, k > 1 oddálí; f = místo v grafu (0 vlevo, 1 vpravo), které zůstane na místě
+function zoomView(id, k, f = 0.5) {
+  const V = VIEWS[id], [a, b] = V.get(), span = b - a, ns = Math.max(SPAN_MIN, Math.min(V_MAX - V_MIN, span * k));
+  const na = a + f * span - f * ns; V.set(na, na + ns);
+}
+
 function drawChart(svg, o) {
   const W = svg.clientWidth, Hh = svg.clientHeight; if (!W || !Hh || !M) return;
   const narrow = W < 520, m = { l: narrow ? 46 : 58, r: 10, t: 24, b: 24 }, pw = W - m.l - m.r, ph = Hh - m.t - m.b;
@@ -282,10 +323,23 @@ function drawChart(svg, o) {
     const v = k * 10 ** e, yy = Y(v); if (yy < m.t - 1 || yy > m.t + ph + 1) continue;
     s += `<line x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}" stroke="var(--line)" ${k > 1 ? 'stroke-dasharray="2 4"' : ''}/><text x="${m.l - 7}" y="${yy + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${axis(v)}</text>`;
   }
-  const yrs = (b - a) / 365.25, step = [1, 2, 5, 10].find(st => pw / (yrs / st) >= (narrow ? 42 : 56)) || 10;
-  for (let y = Math.ceil(dObj(a).getUTCFullYear() / step) * step; ; y += step) {
-    const d = Date.UTC(y, 0, 1) / 864e5; if (d > b) break; if (d < a) continue;
-    s += `<line x1="${X(d)}" x2="${X(d)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${X(d)}" y="${Hh - 6}" text-anchor="middle" font-size="11" fill="var(--mut)">${narrow && step === 1 ? '’' + String(y).slice(2) : y}</text>`;
+  const spanD = b - a, minPx = narrow ? 44 : 60;
+  const vline = (d, lab) => { s += `<line x1="${X(d)}" x2="${X(d)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${X(d)}" y="${Hh - 6}" text-anchor="middle" font-size="11" fill="var(--mut)">${lab}</text>`; };
+  if (spanD > 800) {                                   // roky
+    const yrs = spanD / 365.25, step = [1, 2, 5, 10].find(st => pw / (yrs / st) >= minPx - 4) || 10;
+    for (let y = Math.ceil(dObj(a).getUTCFullYear() / step) * step; ; y += step) {
+      const d = Date.UTC(y, 0, 1) / 864e5; if (d > b) break; if (d < a) continue;
+      vline(d, narrow && step === 1 ? '’' + String(y).slice(2) : y);
+    }
+  } else if (spanD > 75) {                             // měsíce
+    const stepM = [1, 2, 3, 6].find(st => pw / (spanD / 30.44 / st) >= minPx) || 6, y0 = dObj(a).getUTCFullYear();
+    for (let mo = 0; ; mo += stepM) {
+      const d = Date.UTC(y0, mo, 1) / 864e5; if (d > b) break; if (d < a) continue;
+      const t = dObj(d); vline(d, t.getUTCMonth() === 0 ? t.getUTCFullYear() : (t.getUTCMonth() + 1) + '/' + String(t.getUTCFullYear()).slice(2));
+    }
+  } else {                                             // dny
+    const stepD = [1, 2, 7, 14].find(st => pw / (spanD / st) >= minPx) || 14;
+    for (let d = Math.ceil(a / stepD) * stepD; d <= b; d += stepD) { const t = dObj(d); vline(d, t.getUTCDate() + '. ' + (t.getUTCMonth() + 1) + '.'); }
   }
   s += `<g clip-path="url(#cp-${svg.id})">`;
   const rect = (x0, x1, col, op) => x1 < a || x0 > b ? '' : `<rect x="${X(Math.max(x0, a))}" y="${m.t}" width="${Math.max(2, X(Math.min(x1, b)) - X(Math.max(x0, a)))}" height="${ph}" fill="var(${col})" opacity="${op}"/>`;
@@ -347,7 +401,7 @@ function hover(svg, tip, ev) {
   else return unhover(svg, tip);
   const hv = M.H.list.reduce((q, c) => Math.abs(c.d - d) < Math.abs(q.d - d) ? c : q);
   const off = d - hv.d;
-  if (Math.abs(off) <= 900) h += '<br><span style="color:var(--orange)">' + (off < 0 ? days(-off) + ' před' : off > 0 ? days(off) + ' po' : 'den') + ' halvingu ' + hv.n + '</span>';
+  if (Math.abs(off) <= 900) h += '<br><span style="color:var(--orange)">' + (off < 0 ? days(-off) + ' před halvingem ' : off > 0 ? days(off) + ' po halvingu ' : 'den halvingu ') + hv.n + '</span>';
   if (M.buyZones.some(([x0, x1]) => d >= x0 && d <= x1)) h += '<br><b style="color:var(--buy-t)">nákupní zóna</b>';
   const lh = M.H.list.filter(x => x.d <= d).pop();
   if (lh && d - lh.d >= SELL_FROM && d - lh.d <= SELL_TO) h += '<br><b style="color:var(--sell-t)">prodejní zóna' + (d > last ? ' (odhad)' : '') + '</b>';
@@ -361,10 +415,57 @@ function hover(svg, tip, ev) {
 }
 function unhover(svg, tip) { tip.style.display = 'none'; const hg = svg.querySelector('.hov'); if (hg) hg.style.display = 'none'; }
 
+// Ovládání grafu: kolečko = přiblížení kolem kurzoru, tažení myší = posun, dva prsty = přiblížení a posun,
+// jeden prst nebo pohyb myši = detail (tooltip), dvojklik = původní pohled
+// Kolečko nad grafem přibližuje, ale jen když nad ním kurzor stojí. Pokud uživatel právě kolečkem
+// posouvá stránku a přejede přes graf, stránka jede dál (jinak by graf posouvání „kradl“).
+let lastPageWheel = 0;
+window.addEventListener('wheel', e => { if (!e.defaultPrevented) lastPageWheel = performance.now(); }, { passive: true });
+function bindChart(svg, tip) {
+  const V = VIEWS[svg.id], pts = new Map();
+  let drag = null, pinch = null;
+  const geo = () => charts.get(svg);
+  const frac = x => { const g = geo(), r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, (x - r.left - g.m.l) / g.pw)); };
+  const two = () => { const [p, q] = [...pts.values()]; return { d: Math.max(24, Math.hypot(p.x - q.x, p.y - q.y)), mid: (p.x + q.x) / 2 }; };
+  svg.addEventListener('wheel', e => {
+    if (!geo() || performance.now() - lastPageWheel < 350) return;
+    e.preventDefault(); unhover(svg, tip);
+    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      const [a, b] = V.get(), dd = (e.deltaX || e.deltaY) / geo().pw * (b - a); V.set(a + dd, b + dd);
+    } else zoomView(svg.id, e.deltaY > 0 ? 1.25 : 0.8, frac(e.clientX));
+  }, { passive: false });
+  svg.addEventListener('pointerdown', e => {
+    if (!geo()) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (e.pointerType === 'mouse') {
+      if (e.button !== 0) return;
+      const [a, b] = V.get(); drag = { x: e.clientX, a, b, moved: false };
+      try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    } else if (pts.size === 2) { const [a, b] = V.get(); pinch = { ...two(), a, b }; unhover(svg, tip); }
+    else hover(svg, tip, e);
+  });
+  svg.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (drag) {
+      const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 4) return;
+      drag.moved = true; svg.classList.add('grabbing'); unhover(svg, tip);
+      const dd = dx / geo().pw * (drag.b - drag.a); V.set(drag.a - dd, drag.b - dd);
+    } else if (pinch && pts.size === 2) {
+      const t = two(), span = pinch.b - pinch.a, ns = Math.max(SPAN_MIN, Math.min(V_MAX - V_MIN, span * pinch.d / t.d));
+      const f = frac(pinch.mid), a = pinch.a + f * span - f * ns - (t.mid - pinch.mid) / geo().pw * ns; V.set(a, a + ns);
+    } else if (pts.size < 2 && geo()) hover(svg, tip, e);
+  });
+  const end = e => { pts.delete(e.pointerId); if (drag) { drag = null; svg.classList.remove('grabbing'); } if (pts.size < 2) pinch = null; };
+  svg.addEventListener('pointerup', end);
+  svg.addEventListener('pointercancel', end);
+  svg.addEventListener('pointerleave', () => { if (!drag) unhover(svg, tip); });
+  svg.addEventListener('dblclick', () => V.reset());
+}
+
 function drawCharts() {
   if (!M) return;
-  drawChart($('bigChart'), { range: RANGES[S.range](), layers: S.layers });
-  drawChart($('miniChart'), { range: RANGES.mini(), layers: { rp: true, zones: true, scen: true, halv: false, pl: false, w200: false }, compact: true });
+  drawChart($('bigChart'), { range: VIEWS.bigChart.get(), layers: S.layers });
+  drawChart($('miniChart'), { range: VIEWS.miniChart.get(), layers: { rp: true, zones: true, scen: true, halv: false, pl: false, w200: false }, compact: true });
 }
 
 // ========================= VYKRESLENÍ SEKCÍ =========================
@@ -733,17 +834,28 @@ function bindUI() {
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
   // Graf
   const rb = $('rangeBtns'), lb = $('layerBtns');
-  const syncBtns = () => {
-    rb.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === S.range));
-    lb.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!S.layers[b.dataset.l]));
-  };
-  rb.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.range = b.dataset.r; save(); syncBtns(); drawCharts(); });
+  const syncBtns = () => lb.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!S.layers[b.dataset.l]));
+  rb.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.range = S.lastPreset = b.dataset.r; save(); setText('viewNote', ''); syncRange(); });
   lb.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.layers[b.dataset.l] = !S.layers[b.dataset.l]; save(); syncBtns(); drawCharts(); });
   syncBtns();
-  const big = $('bigChart'), tip = $('tip');
-  big.addEventListener('pointermove', e => hover(big, tip, e));
-  big.addEventListener('pointerdown', e => hover(big, tip, e));
-  big.addEventListener('pointerleave', () => unhover(big, tip));
+  bindChart($('bigChart'), $('tip'));
+  bindChart($('miniChart'), $('miniTip'));
+  $('zoomIn').addEventListener('click', () => zoomView('bigChart', 0.6));
+  $('zoomOut').addEventListener('click', () => zoomView('bigChart', 1 / 0.6));
+  $('zoomReset').addEventListener('click', () => { setText('viewNote', ''); VIEWS.bigChart.reset(); });
+  $('miniReset').addEventListener('click', () => VIEWS.miniChart.reset());
+  const vf = $('viewFrom'), vt = $('viewTo');
+  const applyDates = () => {
+    if (!vf.value || !vt.value) return;
+    const a = dn(vf.value), b = dn(vt.value);
+    if (!isFinite(a) || !isFinite(b)) return;
+    if (b - a < SPAN_MIN) { setText('viewNote', 'Datum „Do“ musí být aspoň 14 dní po datu „Od“.'); return; }
+    setText('viewNote', a < V_MIN || b > V_MAX ? 'Graf umí období 18. 7. 2010 – 31. 12. 2045, zbytek jsem ořízl.' : '');
+    VIEWS.bigChart.set(a, b);
+  };
+  vf.addEventListener('change', applyDates); vt.addEventListener('change', applyDates);
+  vf.addEventListener('blur', syncRange); vt.addEventListener('blur', syncRange);
+  syncRange();
   const ro = new ResizeObserver(() => drawCharts());
   ro.observe($('bigFig')); ro.observe($('miniChart').parentElement);
   // Cyklus

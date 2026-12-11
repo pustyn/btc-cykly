@@ -1,10 +1,15 @@
 # BTC Cykly — PWA (Progressive Web App)
 
-**Aktuální verze: v2.1.0** • Vydáno: 2026-12-11
+**Aktuální verze: v2.2.0** • Vydáno: 2026-12-11
 
 Webová verze BTC Cykly, instalovatelná na **Android, iOS i desktop** přes „Přidat na plochu“. Od verze 2.0.0 je tato složka **jediný frontend** – zobrazuje ji i Windows aplikace.
 
 ## 📜 Changelog
+
+### v2.2.0 (2026-12-11)
+- 🔍 **Nové:** přiblížení a posun v obou grafech (kolečko, tažení, dva prsty, dvojklik vrací pohled)
+- 📅 **Nové:** vlastní rozsah grafu – pole „Od“ a „Do“, tlačítka + a −
+- 🔄 Cache verze: btc-cykly-v2.2.0
 
 ### v2.1.0 (2026-12-11)
 - ✨ **Nové:** odhad ceny na 1–18 měsíců počítaný z dat (historické analogie) místo ručních scénářů
@@ -155,7 +160,7 @@ Když upravíš kód:
 
 1. Změň verzi cache v `service-worker.js`:
    ```javascript
-   const CACHE_NAME = 'btc-cykly-v2.1.0';  // zvedni číslo
+   const CACHE_NAME = 'btc-cykly-v2.2.0';  // zvedni číslo
    ```
 2. Zvedni číslo verze i na ostatních místech (seznam je v `CLAUDE.md` v kořeni projektu, sekce 4.3) a doplň `CHANGELOG.md`
 3. Nahraj obsah této složky do repozitáře `pustyn/btc-cykly`:
@@ -213,6 +218,7 @@ Pak vydej novou verzi podle kroků výše.
 - 💹 Živá cena v USD i Kč (CoinGecko, záloha Kraken), rekord a vzdálenost od něj
 - 🔮 Odhad z dat na 1–18 měsíců s pásmy nejistoty a vlastním zpětným testem přesnosti
 - 🧭 Chování trhu: nálada, objemy nákupů a prodejů, toky na burzy (jen popis – v testu cenu nepředpověděly)
+- 🔍 Grafy jdou přiblížit a posouvat; rozsah si zadáš i ručně (Od / Do)
 - 📈 Velký graf 2010–2040 s vrstvami: Power Law, realizovaná cena, 200týdenní průměr, zóny, halvingy, vějíř odhadu
 - 📉 Přehled období, kdy cena klesla pod support Power Law
 - 🔄 Lukyho cyklus 1064 / 364 s odpočtem a kontrolou proti minulým cyklům
@@ -224,7 +230,7 @@ Pak vydej novou verzi podle kroků výše.
 
 ## 🎯 Aktuální verze
 
-**v2.1.0** — Odhad ceny z dat se zpětným testem místo ručních scénářů
+**v2.2.0** — Přibližovací grafy s vlastním rozsahem; odhad ceny z dat se zpětným testem
 
 > Detailní changelog viz nahoře v sekci 📜 Changelog.
 

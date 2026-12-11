@@ -5,6 +5,21 @@ Všechny významné změny v projektu BTC Cykly jsou zaznamenány zde.
 Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/),
 projekt používá [Semantic Versioning](https://semver.org/lang/cs/).
 
+## [2.2.0] - 2026-12-11
+
+### ✨ Přidáno
+- **Přiblížení a posun v obou grafech**: kolečko myši přibližuje kolem kurzoru, tažením se graf posouvá, na dotykové obrazovce dva prsty, dvojklik vrací původní pohled
+- **Vlastní rozsah** velkého grafu: pole „Od" a „Do" (libovolné období 2010–2045), tlačítka + a −, tlačítko „Původní pohled"; vlastní rozsah se pamatuje
+- Časová osa se přizpůsobí přiblížení: roky, měsíce nebo jednotlivé dny
+- Malý graf na přehledu má nově bublinu s detailem jako velký graf
+
+### 🎨 Změněno
+- Kolečko nad grafem přibližuje jen tehdy, když nad ním kurzor stojí; při projíždění stránky kolečkem se stránka posouvá dál
+- Oprava textu v bublině („dní před halvingem")
+
+### 🔧 Technické
+- Cache verze v service workeru: `btc-cykly-v2.2.0`
+
 ## [2.1.0] - 2026-12-11
 
 Odhad budoucí ceny přepracován: místo ručně zadaných scénářů se počítá z dat a sám se zpětně testuje.

@@ -76,8 +76,8 @@
   </div>
 
   <div class="card mini-chart">
-    <div class="card-head"><h2>Poslední dva roky a odhad z dat</h2><button class="link-btn" data-goto="graf">Celý graf →</button></div>
-    <div class="fig fig-sm"><svg id="miniChart" role="img" aria-label="Graf ceny bitcoinu za poslední dva roky se zónami a odhadem na další rok"></svg></div>
+    <div class="card-head"><h2>Poslední dva roky a odhad z dat</h2><span class="head-acts"><button class="link-btn" id="miniReset" hidden>Původní pohled</button><button class="link-btn" data-goto="graf">Celý graf →</button></span></div>
+    <div class="fig fig-sm"><svg id="miniChart" role="img" aria-label="Graf ceny bitcoinu za poslední dva roky se zónami a odhadem na další rok"></svg><div class="tip" id="miniTip"></div></div>
     <div class="legend-s"><span class="lg lg-price">Cena</span><span class="lg lg-rp">Realizovaná cena</span><span class="lg lg-buy">Nákupní zóna</span><span class="lg lg-sell">Prodejní zóna</span><span class="lg lg-scen">Odhad z dat (pásma)</span></div>
   </div>
 
@@ -93,13 +93,21 @@
 <!-- ================= GRAF ================= -->
 <section class="panel" id="panel-graf" hidden>
   <div class="card">
-    <div class="card-head"><h2>Cena, zóny a modely</h2><span class="mut small">Logaritmická osa · ťukni do grafu pro detail</span></div>
+    <div class="card-head"><h2>Cena, zóny a modely</h2><span class="mut small">Logaritmická osa · kolečko myši nebo dva prsty přiblíží · tažení posune · dvojklik vrátí pohled</span></div>
     <div class="seg" role="group" aria-label="Rozsah grafu" id="rangeBtns">
-      <button data-r="all">2010–2034</button>
+      <button data-r="all">Vše 2010–2034</button>
       <button data-r="c3">Poslední 3 cykly</button>
       <button data-r="now">Aktuální cyklus</button>
       <button data-r="fut">Odhad na 18 měsíců</button>
       <button data-r="pl">Power Law do 2040</button>
+    </div>
+    <div class="zoombar">
+      <label>Od <input type="date" id="viewFrom" min="2010-07-18" max="2045-12-31"></label>
+      <label>Do <input type="date" id="viewTo" min="2010-07-18" max="2045-12-31"></label>
+      <button class="zbtn" id="zoomIn" aria-label="Přiblížit" title="Přiblížit">+</button>
+      <button class="zbtn" id="zoomOut" aria-label="Oddálit" title="Oddálit">−</button>
+      <button class="zbtn wide" id="zoomReset" hidden>Původní pohled</button>
+      <span class="mut small" id="viewNote" role="status"></span>
     </div>
     <div class="fig fig-lg" id="bigFig"><svg id="bigChart" role="img" aria-label="Logaritmický graf ceny bitcoinu"></svg><div class="tip" id="tip"></div></div>
     <div class="chips" role="group" aria-label="Vrstvy grafu" id="layerBtns">
@@ -282,7 +290,7 @@
 </main>
 
 <footer class="foot">
-  <p>BTC Cykly <b>v2.1.0</b> · Orientační model pro vlastní studium · Nejde o finanční poradenství ani jistou předpověď.</p>
+  <p>BTC Cykly <b>v2.2.0</b> · Orientační model pro vlastní studium · Nejde o finanční poradenství ani jistou předpověď.</p>
   <p>Data: CoinGecko (živá cena), Coin Metrics Community (denní cena, realizovaná cena, burzy), mempool.space (bloky), alternative.me a Binance (nálada a objemy). Power Law podle G. Santostasiho.</p>
 </footer>
 
