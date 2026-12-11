@@ -5,6 +5,28 @@ Všechny významné změny v projektu BTC Cykly jsou zaznamenány zde.
 Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/),
 projekt používá [Semantic Versioning](https://semver.org/lang/cs/).
 
+## [2.1.0] - 2026-12-11
+
+Odhad budoucí ceny přepracován: místo ručně zadaných scénářů se počítá z dat a sám se zpětně testuje.
+
+### ✨ Přidáno
+- **Odhad z dat** na 1–18 měsíců: v historii se najdou situace nejpodobnější dnešku (poloha v cyklu, odchylka od dlouhodobého trendu, MVRV, Mayerův násobek) a vezme se, co po nich následovalo – přepočtené na dnešní kolísavost a pomalejší růst trendu
+- **Zpětný test přímo v aplikaci**: pro každý týden od roku 2014 odhad jen z tehdy známých dat; z jeho chyb jsou pásma „polovina případů" a „8 z 10 případů", šance růstu a verdikt, na jakém horizontu metoda pomáhá
+- Karta „Kam ukazují data" na přehledu, vějíř odhadu v obou grafech, odstavec o dlouhodobém trendu
+- Sekce **Chování trhu**: nálada (Fear & Greed), podíl agresivních nákupů, toky BTC na burzy, BTC na burzách, aktivní adresy, objem – živě, s výsledkem zpětného testu u každého ukazatele
+
+### 🎨 Změněno
+- Plán modelu uvádí ceny jen tam, kam odhad z dat dosáhne; u vzdálených oken už jen data
+- Tabulka „Síla výkyvů slábne" bez ručních odhadů pro další cyklus
+
+### 🗑️ Odstraněno
+- Ruční scénáře do roku 2034 (pesimistický / střední / optimistický) převzaté z artefaktu
+
+### 🔧 Technické
+- Nový soubor `forecast.js`; CSP rozšířena o `api.alternative.me` a `data-api.binance.vision`
+- Výzkumné skripty v `tools/research/` (v testu neuspěly: objemy, toky na burzy, nálada, aktivita sítě, hashrate, stablecoiny)
+- Cache verze v service workeru: `btc-cykly-v2.1.0`
+
 ## [2.0.0] - 2026-12-11
 
 Sloučení aplikace s artefaktem „BTC: nákup a prodej“ a kompletní redesign.

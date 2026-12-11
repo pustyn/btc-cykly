@@ -1,10 +1,17 @@
 # BTC Cykly — PWA (Progressive Web App)
 
-**Aktuální verze: v2.0.0** • Vydáno: 2026-12-11
+**Aktuální verze: v2.1.0** • Vydáno: 2026-12-11
 
 Webová verze BTC Cykly, instalovatelná na **Android, iOS i desktop** přes „Přidat na plochu“. Od verze 2.0.0 je tato složka **jediný frontend** – zobrazuje ji i Windows aplikace.
 
 ## 📜 Changelog
+
+### v2.1.0 (2026-12-11)
+- ✨ **Nové:** odhad ceny na 1–18 měsíců počítaný z dat (historické analogie) místo ručních scénářů
+- ✨ **Nové:** zpětný test přímo v aplikaci – ukazuje, kde metoda pomáhá a jak moc se plete
+- ✨ **Nové:** sekce Chování trhu (nálada, objemy nákupů a prodejů, toky na burzy) s výsledkem testu
+- 🗑️ Odstraněny ruční scénáře do roku 2034
+- 🔄 Cache verze: btc-cykly-v2.1.0
 
 ### v2.0.0 (2026-12-11)
 - 🎨 **Kompletní redesign**: šest záložek (Přehled, Graf, Nákup a prodej, Cyklus, Halving, Nastavení), na mobilu spodní lišta
@@ -50,7 +57,8 @@ Webová verze BTC Cykly, instalovatelná na **Android, iOS i desktop** přes „
 BTC_Cykly_PWA/
 ├── index.html              # Kostra aplikace (sekce, meta CSP)
 ├── app.css                 # Vzhled (témata, velikosti písma, mobil)
-├── app.js                  # Logika: modely, grafy, živá data, Windows most
+├── app.js                  # Logika rozhraní: zóny, grafy, živá data, Windows most
+├── forecast.js             # Odhad z historických analogií a jeho zpětný test
 ├── data.js                 # Generovaná denní data od 2010 (tools/gen_btc_data.py)
 ├── manifest.json           # PWA metadata (jméno, ikony, barvy)
 ├── service-worker.js       # Offline support
@@ -147,7 +155,7 @@ Když upravíš kód:
 
 1. Změň verzi cache v `service-worker.js`:
    ```javascript
-   const CACHE_NAME = 'btc-cykly-v2.0.0';  // zvedni číslo
+   const CACHE_NAME = 'btc-cykly-v2.1.0';  // zvedni číslo
    ```
 2. Zvedni číslo verze i na ostatních místech (seznam je v `CLAUDE.md` v kořeni projektu, sekce 4.3) a doplň `CHANGELOG.md`
 3. Nahraj obsah této složky do repozitáře `pustyn/btc-cykly`:
@@ -203,7 +211,9 @@ Pak vydej novou verzi podle kroků výše.
 
 - 🎯 Verdikt modelu: nákupní zóna / držet / prodejní zóna, se 7 ukazateli dna (MVRV, Mayer, 200týdenní průměr, Pi Cycle Bottom…)
 - 💹 Živá cena v USD i Kč (CoinGecko, záloha Kraken), rekord a vzdálenost od něj
-- 📈 Velký graf 2010–2040 s vrstvami: Power Law, realizovaná cena, 200týdenní průměr, zóny, halvingy, scénáře do 2034
+- 🔮 Odhad z dat na 1–18 měsíců s pásmy nejistoty a vlastním zpětným testem přesnosti
+- 🧭 Chování trhu: nálada, objemy nákupů a prodejů, toky na burzy (jen popis – v testu cenu nepředpověděly)
+- 📈 Velký graf 2010–2040 s vrstvami: Power Law, realizovaná cena, 200týdenní průměr, zóny, halvingy, vějíř odhadu
 - 📉 Přehled období, kdy cena klesla pod support Power Law
 - 🔄 Lukyho cyklus 1064 / 364 s odpočtem a kontrolou proti minulým cyklům
 - ⛏️ Halving z živé výšky bloku, kalendář 33 halvingů se signálem ±500 dní
@@ -214,7 +224,7 @@ Pak vydej novou verzi podle kroků výše.
 
 ## 🎯 Aktuální verze
 
-**v2.0.0** — Redesign a sloučení s modelem nákupu a prodeje, živé ukazatele a halving z výšky bloku
+**v2.1.0** — Odhad ceny z dat se zpětným testem místo ručních scénářů
 
 > Detailní changelog viz nahoře v sekci 📜 Changelog.
 

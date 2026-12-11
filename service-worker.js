@@ -2,14 +2,14 @@
 //  BTC Cykly - Service Worker (offline režim)
 // ===========================================
 // Po každé změně souborů aplikace zvedni verzi v CACHE_NAME, jinak se uživatelům nová verze nenačte.
-const CACHE_NAME = 'btc-cykly-v2.0.0';
+const CACHE_NAME = 'btc-cykly-v2.1.0';
 const ASSETS = [
-  './', './index.html', './app.css', './app.js', './data.js', './manifest.json',
+  './', './index.html', './app.css', './app.js', './forecast.js', './data.js', './manifest.json',
   './icons/icon-32.png', './icons/icon-48.png', './icons/icon-64.png', './icons/icon-128.png',
   './icons/icon-192.png', './icons/icon-256.png', './icons/icon-512.png'
 ];
 // Datová API: vždy nejdřív síť, při výpadku poslední uložená odpověď
-const API_HOSTS = ['api.coingecko.com', 'community-api.coinmetrics.io', 'mempool.space', 'api.kraken.com'];
+const API_HOSTS = ['api.coingecko.com', 'community-api.coinmetrics.io', 'mempool.space', 'api.kraken.com', 'api.alternative.me', 'data-api.binance.vision'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

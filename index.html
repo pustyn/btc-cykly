@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https://api.coingecko.com https://community-api.coinmetrics.io https://mempool.space https://api.kraken.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https://api.coingecko.com https://community-api.coinmetrics.io https://mempool.space https://api.kraken.com https://api.alternative.me https://data-api.binance.vision">
 <title>BTC Cykly</title>
 <meta name="description" content="Bitcoin cyklus 1064/364, kdy nakupovat a prodávat podle modelu, Power Law a odpočet do halvingu – živá data, česky.">
 <meta name="theme-color" content="#0b0d12">
@@ -69,10 +69,16 @@
     <div class="kpi card"><div class="lbl">Do halvingu</div><b class="num" id="kHv">—</b><span id="kHvSub"></span></div>
   </div>
 
+  <div class="card" id="fcCard">
+    <div class="card-head"><h2>Kam ukazují data</h2><button class="link-btn" data-goto="signaly">Jak se to počítá a jak je to přesné →</button></div>
+    <div class="fc3" id="fc3"></div>
+    <p class="mut small" id="fcNote"></p>
+  </div>
+
   <div class="card mini-chart">
-    <div class="card-head"><h2>Poslední dva roky</h2><button class="link-btn" data-goto="graf">Celý graf →</button></div>
-    <div class="fig fig-sm"><svg id="miniChart" role="img" aria-label="Graf ceny bitcoinu za poslední dva roky se zónami nákupu a prodeje"></svg></div>
-    <div class="legend-s"><span class="lg lg-price">Cena</span><span class="lg lg-rp">Realizovaná cena</span><span class="lg lg-buy">Nákupní zóna</span><span class="lg lg-sell">Prodejní zóna</span><span class="lg lg-scen">Odhad</span></div>
+    <div class="card-head"><h2>Poslední dva roky a odhad z dat</h2><button class="link-btn" data-goto="graf">Celý graf →</button></div>
+    <div class="fig fig-sm"><svg id="miniChart" role="img" aria-label="Graf ceny bitcoinu za poslední dva roky se zónami a odhadem na další rok"></svg></div>
+    <div class="legend-s"><span class="lg lg-price">Cena</span><span class="lg lg-rp">Realizovaná cena</span><span class="lg lg-buy">Nákupní zóna</span><span class="lg lg-sell">Prodejní zóna</span><span class="lg lg-scen">Odhad z dat (pásma)</span></div>
   </div>
 
   <div class="two">
@@ -92,7 +98,7 @@
       <button data-r="all">2010–2034</button>
       <button data-r="c3">Poslední 3 cykly</button>
       <button data-r="now">Aktuální cyklus</button>
-      <button data-r="fut">Odhad do 2034</button>
+      <button data-r="fut">Odhad na 18 měsíců</button>
       <button data-r="pl">Power Law do 2040</button>
     </div>
     <div class="fig fig-lg" id="bigFig"><svg id="bigChart" role="img" aria-label="Logaritmický graf ceny bitcoinu"></svg><div class="tip" id="tip"></div></div>
@@ -102,9 +108,9 @@
       <button data-l="w200"><i class="sw sw-w2"></i>200týdenní průměr</button>
       <button data-l="zones"><i class="sw sw-zone"></i>Zóny nákup / prodej</button>
       <button data-l="halv"><i class="sw sw-halv"></i>Halvingy a ±500 dní</button>
-      <button data-l="scen"><i class="sw sw-scen"></i>Odhad scénářů</button>
+      <button data-l="scen"><i class="sw sw-scen"></i>Odhad z dat (18 měsíců)</button>
     </div>
-    <p class="mut small">▲ skutečné vrcholy, ▼ skutečná dna (denní závěr). Zelená = cena pod realizovanou cenou, červená = 500–560 dní po halvingu. Světlejší zóny a modrý pás vpravo od dneška jsou odhad.</p>
+    <p class="mut small">▲ skutečné vrcholy, ▼ skutečná dna (denní závěr). Zelená = cena pod realizovanou cenou, červená = 500–560 dní po halvingu. Světlejší zóny vpravo od dneška jsou odhad oken. Modrý vějíř je odhad ceny z dat: tmavší pás = polovina případů, světlejší = 8 z 10 případů.</p>
   </div>
 
   <div class="kpis">
@@ -140,7 +146,8 @@
     <h2>Časování je překvapivě pravidelné</h2>
     <div class="scroll"><table class="stack"><thead><tr><th>Vzorec</th><th class="r">Cyklus 2</th><th class="r">Cyklus 3</th><th class="r">Cyklus 4</th><th>Co z toho plyne</th></tr></thead><tbody id="patBody"></tbody></table></div>
     <h3>Síla výkyvů každým cyklem slábne</h3>
-    <div class="scroll"><table class="stack"><thead><tr><th>Vzorec</th><th class="r">Cyklus 2</th><th class="r">Cyklus 3</th><th class="r">Cyklus 4</th><th>Odhad pro cyklus 5</th></tr></thead><tbody id="magBody"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Vzorec</th><th class="r">Cyklus 2</th><th class="r">Cyklus 3</th><th class="r">Cyklus 4</th></tr></thead><tbody id="magBody"></tbody></table></div>
+    <p class="mut small" id="magNote"></p>
   </div>
 
   <div class="card">
@@ -151,9 +158,29 @@
   </div>
 
   <div class="card">
-    <h2>Odhad vývoje do roku 2034</h2>
-    <div class="scroll"><table class="stack"><thead><tr><th>Bod</th><th>Kdy</th><th class="r">Pesimistický</th><th class="r">Střední</th><th class="r">Optimistický</th></tr></thead><tbody id="scenBody"></tbody></table></div>
-    <p class="mut small" id="scenNote"></p>
+    <h2>Odhad z dat: co následovalo po podobných situacích</h2>
+    <p class="mut">Místo ručně nakreslených scénářů se odhad počítá z historie. Postup: (1) stav trhu popíšou čtyři čísla – poloha v cyklu mezi halvingy, odchylka ceny od dlouhodobého trendu, MVRV a Mayerův násobek; (2) v historii se najde 30 dnů, které se dnešku nejvíc podobaly; (3) vezme se, jak se cena v těch případech vyvíjela dál, přepočtené na dnešní (nižší) kolísavost a pomalejší růst trendu.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Za jak dlouho</th><th class="r">Střední odhad</th><th class="r">Polovina případů</th><th class="r">8 z 10 případů</th><th class="r">Šance, že bude výš než dnes</th></tr></thead><tbody id="fcBody"></tbody></table></div>
+    <p class="mut small" id="fcNote2"></p>
+    <div class="note info" id="fcTrend"></div>
+    <h3>Jak přesná ta metoda byla</h3>
+    <p class="mut">Zpětný test: pro každý týden od června 2014 se udělal odhad jen z dat známých v ten den a porovnal se se skutečností. „Slepý odhad“ je stejný výpočet, který se na stav trhu vůbec nedívá. Metoda má cenu jen tam, kde slepý odhad poráží.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Horizont</th><th class="r">Trefený směr</th><th class="r">Slepý odhad</th><th class="r">Obvykle se spletla</th><th class="r">Počet testů</th><th>Verdikt</th></tr></thead><tbody id="fcAccBody"></tbody></table></div>
+    <div class="note warn" id="fcVerdict"></div>
+  </div>
+
+  <div class="card">
+    <h2>Chování trhu: objemy, toky a nálada</h2>
+    <p class="mut">Zkoušel jsem, jestli jde cena předpovědět z toho, jak se lidé na trhu chovají. Stejným zpětným testem prošlo šest ukazatelů níže a také hashrate, poplatky a stablecoiny. Výsledek: žádný z nich odhad nezlepšil. Jejich vztah k budoucí ceně se mezi obdobími obracel, takže to, co platilo v jednom cyklu, v dalším neplatilo. Ukazuji je proto jen jako popis dnešní situace.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Ukazatel</th><th>Dnes</th><th>Co to obvykle znamená</th><th>Ve zpětném testu</th></tr></thead><tbody>
+      <tr><td><b>Nálada trhu</b><br><span class="mut">Fear &amp; Greed index</span></td><td id="behFng">—</td><td>Extrémní strach bývá poblíž dna, může ale trvat měsíce</td><td><span class="st no">✘ nepředpovídá</span><br><span class="mut">vztah slabý a nestálý</span></td></tr>
+      <tr><td><b>Podíl agresivních nákupů</b><br><span class="mut">Binance, 30 dní</span></td><td id="behTaker">—</td><td>Nad 50 % berou cenu z nabídky častěji kupci než prodejci</td><td><span class="st no">✘ nepředpovídá</span><br><span class="mut">2017–23 spíš opačně, od 2024 nic</span></td></tr>
+      <tr><td><b>Čistý tok BTC na burzy</b><br><span class="mut">30 dní</span></td><td id="behFlow">—</td><td>Odliv = lidé si BTC stahují k držení; příliv = chystají se prodávat</td><td><span class="st no">✘ nespolehlivé</span><br><span class="mut">do 2023 odliv předcházel růstu, od 2024 poklesu</span></td></tr>
+      <tr><td><b>BTC na burzách</b><br><span class="mut">změna za 90 dní</span></td><td id="behExch">—</td><td>Méně BTC na burzách = menší okamžitá nabídka</td><td><span class="st no">✘ nespolehlivé</span><br><span class="mut">stejné obrácení jako u toků</span></td></tr>
+      <tr><td><b>Aktivní adresy</b><br><span class="mut">30 dní</span></td><td id="behAa">—</td><td>Víc aktivních adres = větší zájem o síť</td><td><span class="st no">✘ nepředpovídá</span><br><span class="mut">znaménko se mezi cykly střídá</span></td></tr>
+      <tr><td><b>Objem obchodů</b><br><span class="mut">spot, 30 dní</span></td><td id="behVol">—</td><td>Vysoký objem při propadu bývá výprodej ze strachu</td><td><span class="st no">✘ nepředpovídá</span><br><span class="mut">vztah velmi slabý</span></td></tr>
+    </tbody></table></div>
+    <p class="mut small" id="behUpd"></p>
   </div>
 
   <div class="card">
@@ -163,7 +190,8 @@
       <li><b>Tento cyklus se už odchyluje.</b> Dno přišlo „po termínu“ a Power Law support je hluboko proražený.</li>
       <li><b>Kvantové riziko.</b> Prosincový propad 2026 spustily obavy z prolomení dnešní kryptografie. Útok na Bitcoin prokázán nebyl, ale pokud by přechod na odolné podpisy selhal, žádný historický vzorec neplatí.</li>
       <li><b>Slábnoucí halving.</b> Po roce 2028 přibývá jen ~0,4 % BTC ročně. Cenu víc řídí ETF, úrokové sazby a firemní držitelé.</li>
-      <li><b>Klesající výnosy.</b> Čekaný násobek ze dna na vrchol je kolem ×4, ne ×20 jako dřív.</li>
+      <li><b>Klesající výnosy.</b> Každý cyklus roste méně než ten předchozí. Odhad z dat s tím počítá, ale neví, jak rychle bude slábnutí pokračovat.</li>
+      <li><b>Odhad není jistota.</b> I na horizontu, kde metoda pomáhá, se v ceně běžně plete o desítky procent.</li>
     </ul>
     <div class="note warn"><b>Daně v ČR:</b> prodej BTC drženého déle než 3 roky je osvobozený (časový test). Kratší držení se daní 15 %, pokud tvé příjmy z prodeje kryptoaktiv za rok přesáhnou 100 000 Kč (počítá se hrubý příjem, ne zisk). BTC nakoupené v prosinci 2026 splní časový test až v prosinci 2029 – po čekané prodejní zóně. Pro konkrétní případ si to ověř u daňového poradce.</div>
   </div>
@@ -254,11 +282,12 @@
 </main>
 
 <footer class="foot">
-  <p>BTC Cykly <b>v2.0.0</b> · Orientační model pro vlastní studium · Nejde o finanční poradenství ani jistou předpověď.</p>
-  <p>Data: CoinGecko (živá cena), Coin Metrics Community (denní cena a realizovaná cena), mempool.space (bloky). Power Law podle G. Santostasiho.</p>
+  <p>BTC Cykly <b>v2.1.0</b> · Orientační model pro vlastní studium · Nejde o finanční poradenství ani jistou předpověď.</p>
+  <p>Data: CoinGecko (živá cena), Coin Metrics Community (denní cena, realizovaná cena, burzy), mempool.space (bloky), alternative.me a Binance (nálada a objemy). Power Law podle G. Santostasiho.</p>
 </footer>
 
 <script src="data.js"></script>
+<script src="forecast.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

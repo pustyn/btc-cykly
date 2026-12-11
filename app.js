@@ -24,20 +24,6 @@ const SELL_FROM = 500, SELL_TO = 560;          // prodejní okno: dní po halvin
 const BUY_PROJ = [-560, -380];                 // odhad budoucího nákupního okna: dní před halvingem
 const MERGE_DAYS = 21;
 
-// Odhad scénářů (kotevní body, mezi nimi hladká křivka v logaritmu). Stav k 6. 12. 2026.
-const SCEN_ASOF = '2026-12-06';
-const SCEN = {
-  pes: [['2026-12-06', 46660], ['2027-06-15', 33000], ['2029-10-15', 110000], ['2030-11-15', 45000], ['2033-10-15', 130000], ['2034-12-15', 58000]],
-  mid: [['2026-12-06', 46660], ['2027-02-01', 40000], ['2029-10-15', 165000], ['2030-11-15', 65000], ['2033-10-15', 205000], ['2034-11-15', 90000]],
-  opt: [['2026-12-06', 46660], ['2029-10-15', 220000], ['2030-11-15', 95000], ['2033-10-15', 320000], ['2034-12-15', 150000]],
-};
-const SCEN_TABLE = [
-  ['Dno 5. cyklu', 'prosinec 2026 – červen 2027', 33000, 40000, '43 000 (už bylo)'],
-  ['Vrchol 5. cyklu', 'září – listopad 2029', 110000, 165000, 220000],
-  ['Dno 6. cyklu', 'říjen – prosinec 2030', 45000, 65000, 95000],
-  ['Vrchol 6. cyklu', 'září – listopad 2033', 130000, 205000, 320000],
-  ['Dno 7. cyklu', 'říjen – prosinec 2034', 58000, 90000, 150000],
-];
 
 // ========================= NASTAVENÍ =========================
 const DEFAULTS = {
@@ -184,6 +170,7 @@ function compute() {
   M = { s0, p, rp, n, last, dataLast, live, ma200, ma1400, pi, topI, lowI, H, at, idx, buyZones, tops, lows, now: at(n - 1) };
   M.zone = zoneAt(n - 1);
   M.ind = indicators();
+  updateForecast(false);
 }
 
 function lastHalvingBefore(d) { let h = null; for (const x of M.H.list) if (x.d <= d) h = x; return h; }
@@ -247,24 +234,32 @@ function getPhase() {
   return null;
 }
 
-// ========================= SCÉNÁŘE =========================
-function scenAt(arr, d) {
-  const pts = arr.map(([s, v]) => [dn(s), v]);
-  if (d < pts[0][0]) return null;
-  for (let k = 0; k < pts.length - 1; k++) {
-    const [d0, v0] = pts[k], [d1, v1] = pts[k + 1];
-    if (d <= d1) { const t = (d - d0) / (d1 - d0), s = t * t * (3 - 2 * t); return Math.pow(10, Math.log10(v0) + (Math.log10(v1) - Math.log10(v0)) * s); }
+// ========================= ODHAD Z DAT (forecast.js) =========================
+let FC = null, fcCal = null, fcPending = false;
+// Dnešní odhad se počítá hned; zpětný test (kalibrace pásem, ~0,7 s) jednou za den na pozadí.
+function updateForecast(heavy) {
+  const inp = { s0: M.s0, p: M.p, rp: M.rp, halv: M.H.list.map(h => h.d), gen: GEN, key: M.dataLast };
+  const fresh = !!fcCal && fcCal.key === inp.key;
+  if (fresh || heavy || fcCal) {
+    try { FC = BTCForecast.run(inp, fresh || !heavy ? fcCal : null); } catch (e) { console.warn('[odhad]', e); FC = null; }
+    if (FC && heavy) fcCal = FC.cal;
   }
-  return pts[pts.length - 1][1];   // za posledním bodem drž poslední hodnotu
+  if (!fresh && !heavy && !fcPending) {
+    fcPending = true;
+    setTimeout(() => { fcPending = false; updateForecast(true); renderOverview(); renderSignals(); drawCharts(); }, 80);
+  }
 }
-const SCEN_END = dn('2034-12-15');
+const usdK = v => v == null || !isFinite(v) ? '—' : v >= 10000 ? '$' + nf(v / 1000) + 'k' : usd(v);
+const fcRow = h => FC ? FC.rows.find(r => r.h === h) : null;
+const fcP = (r, k) => FC.price * Math.exp(r[k]);
+const usdF = v => v == null || !isFinite(v) ? '—' : v >= 10000 ? '$' + nf(Math.round(v / 100) * 100) : usd(v);   // odhady na stovky
 
 // ========================= GRAF =========================
 const charts = new Map();
 const RANGES = {
   all: () => [dn('2010-07-18'), dn('2034-12-31')], c3: () => [dn('2014-01-01'), todayDn() + 240],
-  now: () => [dn('2022-01-01'), dn('2030-12-31')], fut: () => [dn('2024-01-01'), dn('2034-12-31')],
-  pl: () => [dn('2010-07-18'), dn('2040-12-31')], mini: () => [todayDn() - 730, todayDn() + 200],
+  now: () => [dn('2022-01-01'), dn('2030-12-31')], fut: () => [dn('2024-01-01'), todayDn() + 600],
+  pl: () => [dn('2010-07-18'), dn('2040-12-31')], mini: () => [todayDn() - 640, todayDn() + 380],
 };
 function drawChart(svg, o) {
   const W = svg.clientWidth, Hh = svg.clientHeight; if (!W || !Hh || !M) return;
@@ -273,7 +268,8 @@ function drawChart(svg, o) {
   let lo = Infinity, hi = -Infinity; const take = v => { if (v > 0 && isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } };
   for (let d = Math.max(a, s0); d <= Math.min(b, last); d++) take(p[d - s0]);
   if (Ly.rp) for (let d = Math.max(a, s0); d <= Math.min(b, last); d += 7) take(rp[d - s0]);
-  if (Ly.scen) for (let d = Math.max(a, dn(SCEN_ASOF)); d <= Math.min(b, SCEN_END); d += 7) { take(scenAt(SCEN.pes, d)); take(scenAt(SCEN.opt, d)); }
+  const fcOn = Ly.scen && FC && FC.rows.length && FC.asof <= b;
+  if (fcOn) for (const r of FC.rows) if (r.d >= a && r.d <= b) { take(fcP(r, 'q10')); take(fcP(r, 'q90')); }
   if (Ly.pl) { take(pl(Math.max(a, s0)) * PL_SUP_MUL); take(pl(b) * PL_RES_MUL); }
   if (!isFinite(lo)) return;
   const y0 = Math.log10(lo) - .1, y1 = Math.log10(hi) + .1;
@@ -314,11 +310,10 @@ function drawChart(svg, o) {
   const series = (arr, col, w) => { const q = [], st = Math.max(1, Math.floor((b - a) / (pw * 1.5))); for (let d = Math.max(a, s0); d <= Math.min(b, last); d += st) { const v = arr[d - s0]; if (v > 0) q.push(X(d).toFixed(1) + ',' + Y(v).toFixed(1)); } if (last >= a && last <= b && arr[last - s0] > 0) q.push(X(last).toFixed(1) + ',' + Y(arr[last - s0]).toFixed(1)); return q.length > 1 ? `<polyline points="${q.join(' ')}" fill="none" stroke="var(${col})" stroke-width="${w}" stroke-linejoin="round"/>` : ''; };
   if (Ly.w200) s += series(M.ma1400, '--w2', 1.5);
   if (Ly.rp) s += series(rp, '--rp', 1.6);
-  if (Ly.scen && SCEN_END >= a) {
-    const st = 7, a0 = Math.max(a, dn(SCEN_ASOF));
-    const up = [], dw = [], md = [];
-    for (let d = a0; d <= Math.min(b, SCEN_END); d += st) { up.push(X(d).toFixed(1) + ',' + Y(scenAt(SCEN.opt, d)).toFixed(1)); dw.push(X(d).toFixed(1) + ',' + Y(scenAt(SCEN.pes, d)).toFixed(1)); md.push(X(d).toFixed(1) + ',' + Y(scenAt(SCEN.mid, d)).toFixed(1)); }
-    if (md.length > 1) s += `<polygon points="${up.join(' ')} ${dw.reverse().join(' ')}" fill="var(--scen)" opacity=".16"/><polyline points="${md.join(' ')}" fill="none" stroke="var(--scen)" stroke-width="2" stroke-dasharray="7 5"/>`;
+  if (fcOn) {   // vějíř odhadu z dat: 80 % a 50 % pásmo + medián
+    const nodes = [{ d: FC.asof, med: 0, q10: 0, q25: 0, q75: 0, q90: 0 }].concat(FC.rows);
+    const line = k => nodes.map(r => X(r.d).toFixed(1) + ',' + Y(fcP(r, k)).toFixed(1));
+    s += `<polygon points="${line('q90').join(' ')} ${line('q10').reverse().join(' ')}" fill="var(--scen)" opacity=".13"/><polygon points="${line('q75').join(' ')} ${line('q25').reverse().join(' ')}" fill="var(--scen)" opacity=".2"/><polyline points="${line('med').join(' ')}" fill="none" stroke="var(--scen)" stroke-width="2.2" stroke-dasharray="7 5"/>`;
   }
   s += series(p, '--price', 1.7);
   if (last >= a && last <= b) s += `<line x1="${X(last)}" x2="${X(last)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--mut)" stroke-dasharray="1 3"/><circle cx="${X(last)}" cy="${Y(p[last - s0])}" r="5" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`;
@@ -345,9 +340,9 @@ function hover(svg, tip, ev) {
     if (rp[i]) h += '<br><span style="color:var(--rp)">Realizovaná ' + usd(rp[i]) + ' · MVRV ' + ratio(v / rp[i]) + '</span>';
     h += '<br><span style="color:var(--orange)">Power Law: ' + pct((v / pl(d) - 1) * 100) + ' vůči fair</span>';
     if (v < pl(d) * PL_SUP_MUL) h += '<br><b style="color:var(--buy-t)">pod supportem Power Law</b>';
-  } else if (d > last && d <= SCEN_END && d >= dn(SCEN_ASOF)) {
-    v = scenAt(SCEN.mid, d);
-    h += 'Odhad (střed): <b>' + usd(v) + '</b><br><span class="mut">rozpětí ' + usd(scenAt(SCEN.pes, d)) + ' – ' + usd(scenAt(SCEN.opt, d)) + '</span><br><span style="color:var(--orange)">Power Law fair: ' + usd(pl(d)) + '</span>';
+  } else if (d > last && g.o.layers.scen && FC && BTCForecast.at(FC, d)) {
+    const fa = BTCForecast.at(FC, d); v = fa.med;
+    h += 'Odhad z dat (střed): <b>' + usdF(v) + '</b><br><span class="mut">polovina případů ' + usdK(fa.q25) + ' – ' + usdK(fa.q75) + '<br>8 z 10 případů ' + usdK(fa.q10) + ' – ' + usdK(fa.q90) + '</span>';
   } else if (d > last) { v = pl(d); h += '<span style="color:var(--orange)">Power Law fair: <b>' + usd(v) + '</b></span><br>support ' + usd(v * PL_SUP_MUL) + ' · strop ' + usd(v * PL_RES_MUL); }
   else return unhover(svg, tip);
   const hv = M.H.list.reduce((q, c) => Math.abs(c.d - d) < Math.abs(q.d - d) ? c : q);
@@ -422,13 +417,30 @@ function renderOverview() {
   // Co přijde dál
   const ev = [];
   if (zone.z === 'buy') ev.push([td, 'teď', tag('buy', 'nákup') + 'Nákupní zóna trvá. V minulých cyklech byla cena pod realizovanou cenou 134–304 dní.']);
-  ev.push([dn('2027-01-15'), 'pros. 2026 – bř. 2027', tag('buy', 'odhad') + 'Odhad dna 5. cyklu, střed ~$40 000 (rozpětí $35–43 tisíc).']);
+  const f6 = fcRow(180), f12 = fcRow(365);
+  if (f6) ev.push([f6.d, my(f6.d), tag('buy', 'odhad') + `Odhad z dat za 6 měsíců: ${usdF(fcP(f6, 'med'))}, polovina případů ${usdK(fcP(f6, 'q25'))}–${usdK(fcP(f6, 'q75'))}.`]);
+  if (f12) ev.push([f12.d, my(f12.d), tag('buy', 'odhad') + `Odhad z dat za rok: ${usdF(fcP(f12, 'med'))}, polovina případů ${usdK(fcP(f12, 'q25'))}–${usdK(fcP(f12, 'q75'))}.`]);
   const ph = getPhase(); if (ph) ev.push([ph.end, ds(ph.end), (ph.bull ? 'Vrchol' : 'Konec medvěda') + ' podle Lukyho cyklu (' + S.bull + ' / ' + S.bear + ').']);
   ev.push([nextH.d, '~' + ds(nextH.d), tag('halv', 'halving') + `Halving ${nextH.n}: odměna ${nf(nextH.reward * 2, 4).replace(/,?0+$/, '')} → ${nf(nextH.reward, 5).replace(/,?0+$/, '')} BTC za blok.`]);
-  ev.push([sellNext, ds(sellNext) + ' – ' + ds(nextH.d + SELL_TO), tag('sell', 'prodej') + 'Prodejní okno modelu (500–560 dní po halvingu), čekaný vrchol ~$110–220 tisíc.']);
+  ev.push([sellNext, ds(sellNext) + ' – ' + ds(nextH.d + SELL_TO), tag('sell', 'prodej') + 'Prodejní okno modelu (500–560 dní po halvingu). Cenu tak daleko dopředu data neodhadnou.']);
   const h6 = H.list.find(h => h.n === nextH.n + 1);
   ev.push([h6.d + BUY_PROJ[0], my(h6.d + BUY_PROJ[0]) + ' – ' + my(h6.d + BUY_PROJ[1]), tag('buy', 'odhad') + 'Další nákupní okno (6. cyklus).']);
+  renderFcCard();
   $('nextList').innerHTML = ev.filter(e => e[0] >= td - 1).sort((a, b) => a[0] - b[0]).map(e => `<li><time>${e[1]}</time><span>${e[2]}</span></li>`).join('');
+}
+
+const pctInt = v => nf(Math.round(v * 100)) + ' %';
+function renderFcCard() {
+  const box = $('fc3'), note = $('fcNote');
+  if (!FC) { box.innerHTML = '<p class="mut">Počítám zpětný test na historii od roku 2014…</p>'; note.textContent = ''; return; }
+  box.innerHTML = [[180, 'Za 6 měsíců'], [365, 'Za rok'], [545, 'Za rok a půl']].map(([h, lab]) => {
+    const r = fcRow(h); if (!r) return '';
+    return `<div class="fc-item"><div class="lbl">${lab} · ${my(r.d)}</div><b class="num">${usdF(fcP(r, 'med'))}</b>
+      <span>polovina případů ${usdK(fcP(r, 'q25'))}–${usdK(fcP(r, 'q75'))}</span><span>šance, že bude výš než dnes: <b>${pctInt(r.pup)}</b></span></div>`;
+  }).join('');
+  const r6 = fcRow(180), r18 = fcRow(545);
+  note.textContent = `Odhad ze situací, které se v historii nejvíc podobaly dnešku (roky ${FC.rows[0].years.join(', ')}). Počítá se živě z dat. `
+    + (r6 && r18 ? `Na 6–18 měsíců metoda ve zpětném testu trefila směr v ${nf(Math.round(Math.min(r6.st.hit, r18.st.hit) * 100))}–${pctInt(Math.max(r6.st.hit, r18.st.hit))} případů (slepý odhad ${nf(Math.round(Math.min(r6.st.hitBlind, r18.st.hitBlind) * 100))}–${pctInt(Math.max(r6.st.hitBlind, r18.st.hitBlind))}). V ceně se ale běžně plete o desítky procent, proto je důležitější rozpětí než jedno číslo. Dál než rok a půl data nic spolehlivého neřeknou.` : '');
 }
 
 function renderCycleCard(el, big) {
@@ -475,21 +487,23 @@ function renderGraf() {
 function renderSignals() {
   const { now, H, ind, at, idx, tops, lows } = M, td = todayDn();
   const nh = H.list.find(h => h.d > td), n6 = H.list[nh.n];
+  const f3 = fcRow(90), f6 = fcRow(180);
+  const far = 'z dat odhadnout nejde<br><span class="mut">příliš daleko</span>';
   const rows = [
-    [`<b class="up">Nákup</b> (5. cyklus)`, 'teď až ~léto 2027', '$33k–$52k<br><span class="mut">nejsilněji pod $45k</span>', `Cena pod realizovanou cenou (dnes ${usd(now.rp)}), tedy MVRV pod 1`, 'střední'],
-    ['Odhad dna', 'prosinec 2026 – březen 2027', '$35k–$43k<br><span class="mut">střed ~$40k</span>', 'Pi Cycle Bottom protne, MVRV kolem 0,75–0,80', 'nízká až střední'],
-    [`<b class="down">Prodej</b> (5. cyklus)`, `${ds(nh.d + SELL_FROM)} – ${ds(nh.d + SELL_TO)}`, '$130k–$220k<br><span class="mut">střed ~$165k</span>', '500–560 dní po halvingu, MVRV nad ~2, cena nad 2× 200týdenním průměrem', 'nízká až střední'],
-    [`<b class="up">Nákup</b> (6. cyklus)`, `${my(n6.d + BUY_PROJ[0])} – ${my(n6.d + BUY_PROJ[1])}`, '$45k–$95k<br><span class="mut">střed ~$65k</span>', 'Opět cena pod realizovanou cenou', 'nízká'],
-    [`<b class="down">Prodej</b> (6. cyklus)`, `${ds(n6.d + SELL_FROM)} – ${ds(n6.d + SELL_TO)}`, '$130k–$320k<br><span class="mut">střed ~$205k</span>', `500–560 dní po halvingu ${n6.n}`, 'velmi nízká'],
+    [`<b class="up">Nákup</b> (5. cyklus)`, 'teď, dokud je cena pod realizovanou cenou', `pod ${usdK(now.rp)}`, 'Cena pod realizovanou cenou, tedy MVRV pod 1. V minulých cyklech to trvalo 134–304 dní', 'střední'],
+    ['Odhad na 3–6 měsíců', `${my(td + 90)} – ${my(td + 180)}`, f3 && f6 ? `${usdK(Math.min(fcP(f3, 'med'), fcP(f6, 'med')))}–${usdK(Math.max(fcP(f3, 'med'), fcP(f6, 'med')))}<br><span class="mut">polovina případů ${usdK(fcP(f6, 'q25'))}–${usdK(fcP(f3, 'q75'))}</span>` : '—', 'Odhad z dat (níže). Dno by potvrdil Pi Cycle Bottom a MVRV kolem 0,75–0,80', 'nízká'],
+    [`<b class="down">Prodej</b> (5. cyklus)`, `${ds(nh.d + SELL_FROM)} – ${ds(nh.d + SELL_TO)}`, far, '500–560 dní po halvingu, MVRV nad ~2, cena nad 2× 200týdenním průměrem', 'datum střední, cena žádná'],
+    [`<b class="up">Nákup</b> (6. cyklus)`, `${my(n6.d + BUY_PROJ[0])} – ${my(n6.d + BUY_PROJ[1])}`, far, 'Opět cena pod realizovanou cenou', 'nízká'],
+    [`<b class="down">Prodej</b> (6. cyklus)`, `${ds(n6.d + SELL_FROM)} – ${ds(n6.d + SELL_TO)}`, far, `500–560 dní po halvingu ${n6.n}`, 'velmi nízká'],
   ];
-  $('planBody').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="num">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
-  setText('planNote', `Cenová pásma jsou odhad k ${ds(dn(SCEN_ASOF))}. Data oken se počítají živě z výšky bloku (halving ${nh.n} ~${ds(nh.d)}).`);
+  $('planBody').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="num" style="white-space:normal">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+  setText('planNote', `Data oken se počítají živě z výšky bloku (halving ${nh.n} ~${ds(nh.d)}). Ceny uvádím jen tam, kam odhad z dat dosáhne (18 měsíců).`);
   const ST = { ok: '✔ sedí', half: '◐ napůl', no: '✘ ne' };
   $('indBody').innerHTML = ind.rows.map(r => `<tr><td><b>${r.n}</b><br><span class="mut">${r.note}</span></td><td class="num" style="white-space:normal">${r.past}</td><td class="r num" style="white-space:normal"><b>${r.now}</b></td><td><span class="st ${r.s}">${ST[r.s]}</span></td></tr>`).join('');
   const iNote = $('indNote');
   iNote.className = 'note ' + (ind.score >= 6 ? 'ok' : 'warn');
   iNote.innerHTML = ind.score >= 6 ? `<b>${ind.ok} ze 7 ukazatelů říká „dno“.</b> Takhle silná shoda byla v minulosti jen kolem skutečných den.`
-    : `<b>${ind.ok} ze 7 ukazatelů říká „dno“, ${ind.half} napůl a ${ind.no} ne.</b> Dno zatím není potvrzené. Střední scénář proto počítá ještě s dalším poklesem k ~$40k. V minulých cyklech zůstala cena pod realizovanou cenou 134–304 dní.`;
+    : `<b>${ind.ok} ze 7 ukazatelů říká „dno“, ${ind.half} napůl a ${ind.no} ne.</b> Dno zatím není potvrzené.${f6 ? ' Odhad z dat na 6 měsíců: střed ' + usdF(fcP(f6, 'med')) + ', šance ' + pctInt(f6.pup) + ', že cena bude výš než dnes.' : ''} V minulých cyklech zůstala cena pod realizovanou cenou 134–304 dní.`;
   // Vzorce časování
   const lastTop = tops[3], k3 = [0, 1, 2];
   const H2 = k => H.list[k + 1].d;
@@ -506,12 +520,12 @@ function renderSignals() {
   $('patBody').innerHTML = pat.map(r => `<tr><td>${r[0]}</td>${r[1].map(v => `<td class="r num">${days(v)}</td>`).join('')}<td>${r[2]}</td></tr>`).join('');
   const P = d => at(idx(d)).p;
   const mag = [
-    ['Propad z vrcholu na dno', k3.map(k => pct((P(lows[k]) / P(tops[k]) - 1) * 100)), '−66 až −72 % → $35k–$43k'],
-    ['Růst ze dna na vrchol', k3.map(k => '×' + nf(P(tops[k + 1]) / P(lows[k]), P(tops[k + 1]) / P(lows[k]) < 10 ? 1 : 0)), '×3,5–4,5 → $140k–$190k'],
-    ['Vrchol proti minulému vrcholu', k3.map(k => '×' + nf(P(tops[k + 1]) / P(tops[k]), 2)), '×1,3–1,4 → $160k–$175k'],
-    ['MVRV na vrcholu cyklu', k3.map(k => ratio(at(idx(tops[k + 1])).mvrv)), '~2,0–2,3'],
+    ['Propad z vrcholu na dno', k3.map(k => pct((P(lows[k]) / P(tops[k]) - 1) * 100))],
+    ['Růst ze dna na vrchol', k3.map(k => '×' + nf(P(tops[k + 1]) / P(lows[k]), P(tops[k + 1]) / P(lows[k]) < 10 ? 1 : 0))],
+    ['Vrchol proti minulému vrcholu', k3.map(k => '×' + nf(P(tops[k + 1]) / P(tops[k]), 2))],
+    ['MVRV na vrcholu cyklu', k3.map(k => ratio(at(idx(tops[k + 1])).mvrv))],
   ];
-  $('magBody').innerHTML = mag.map(r => `<tr><td>${r[0]}</td>${r[1].map(v => `<td class="r num">${v}</td>`).join('')}<td class="num">${r[2]}</td></tr>`).join('');
+  $('magBody').innerHTML = mag.map(r => `<tr><td>${r[0]}</td>${r[1].map(v => `<td class="r num">${v}</td>`).join('')}</tr>`).join('');
   // Zpětný test
   const bt = [];
   for (let c = 2; c <= 4; c++) {
@@ -524,8 +538,68 @@ function renderSignals() {
     bt.push(`<tr><td><b>${c}</b></td><td>${ds(buyDays[0])} – ${ds(buyDays[buyDays.length - 1])}<br><span class="mut">${days(buyDays.length)} pod realizovanou cenou</span></td><td class="r num">${usd(bavg)}<br><span class="mut">${pct((bavg / low - 1) * 100)} nad dnem</span></td><td>${ds(hd + SELL_FROM)} – ${ds(hd + SELL_TO)}</td><td class="r num">${usd(savg)}<br><span class="mut">${pct((savg / top - 1) * 100)} pod vrcholem</span></td><td class="r num"><b>×${nf(savg / bavg, 1)}</b></td></tr>`);
   }
   $('btBody').innerHTML = bt.join('');
-  $('scenBody').innerHTML = SCEN_TABLE.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="r num">${typeof r[2] === 'number' ? usd(r[2]) : '$' + r[2]}</td><td class="r num"><b>${usd(r[3])}</b></td><td class="r num">${typeof r[4] === 'number' ? usd(r[4]) : '$' + r[4]}</td></tr>`).join('');
-  setText('scenNote', `Odhad k ${ds(dn(SCEN_ASOF))}. Pesimistický scénář: vrchol 2029 nepřekoná rekord z roku 2025. Optimistický: dno z prosince 2026 už platí. Čím dál do budoucna, tím slabší odhad – po roce 2030 jde spíš o ilustraci.`);
+  renderForecast();
+  renderBehaviour();
+}
+
+const HLAB = { 30: '1 měsíc', 60: '2 měsíce', 90: '3 měsíce', 120: '4 měsíce', 180: '6 měsíců', 270: '9 měsíců', 365: '1 rok', 545: '1,5 roku' };
+function renderForecast() {
+  if (!FC) { $('fcBody').innerHTML = '<tr><td colspan="5" class="mut">Počítám zpětný test…</td></tr>'; $('fcAccBody').innerHTML = ''; return; }
+  $('fcBody').innerHTML = FC.rows.map(r => `<tr><td><b>${HLAB[r.h]}</b><br><span class="mut">${my(r.d)}</span></td><td class="r num"><b>${usdF(fcP(r, 'med'))}</b><br><span class="mut">${pct((Math.exp(r.med) - 1) * 100)}</span></td><td class="r num">${usdK(fcP(r, 'q25'))} – ${usdK(fcP(r, 'q75'))}</td><td class="r num">${usdK(fcP(r, 'q10'))} – ${usdK(fcP(r, 'q90'))}</td><td class="r num">${pctInt(r.pup)}</td></tr>`).join('');
+  const VT = { ok: ['ok', '✔ pomáhá'], half: ['half', '◐ mírně pomáhá'], no: ['no', '✘ nepomáhá'] };
+  $('fcAccBody').innerHTML = FC.rows.map(r => `<tr><td><b>${HLAB[r.h]}</b></td><td class="r num">${pctInt(r.st.hit)}</td><td class="r num">${pctInt(r.st.hitBlind)}</td><td class="r num">o ${pctInt(Math.exp(r.st.mae) - 1)}<br><span class="mut">slepý o ${pctInt(Math.exp(r.st.maeBlind) - 1)}</span></td><td class="r num">${nf(r.st.n)}</td><td><span class="st ${VT[r.verdict][0]}">${VT[r.verdict][1]}</span></td></tr>`).join('');
+  const yrs = FC.rows[0].years.join(', '), t2 = FC.trendAt(FC.asof + 730);
+  const good = FC.rows.filter(r => r.verdict !== 'no'), bad = FC.rows.filter(r => r.verdict === 'no');
+  const hits = good.map(r => r.st.hit), hitsB = good.map(r => r.st.hitBlind), rng = a => nf(Math.round(Math.min(...a) * 100)) + '–' + pctInt(Math.max(...a));
+  $('fcVerdict').innerHTML = `<b>Co z toho plyne:</b> ` + (bad.length ? `na horizontu ${bad.map(r => HLAB[r.h]).join(' a ')} cenu z dat odhadnout nejde – metoda tam není lepší než slepý odhad. ` : '')
+    + (good.length ? `Na horizontu ${HLAB[good[0].h]} až ${HLAB[good[good.length - 1].h]} pomáhá, hlavně se směrem: trefila ho v ${rng(hits)} případů, slepý odhad v ${rng(hitsB)}. ` : '')
+    + `I tam se ale v ceně běžně spletla o desítky procent, proto ber vážně pásma, ne jedno číslo. Podobné situace pocházejí jen z několika medvědích trhů, takže jde o slabý vzorek. Na 2 roky a víc metoda v testu slepý odhad neporazila, a proto tam žádná čísla nedává.`;
+  setText('fcNote2', `Podobné situace metoda našla v letech ${yrs}. Střední odhad je medián; „polovina případů“ a „8 z 10 případů“ jsou pásma podle skutečných chyb metody v minulosti. Aktualizuje se s každou novou cenou.`);
+  $('fcTrend').innerHTML = `<b>Dlouhodobý trend.</b> Trend spočítaný z celé historie ceny dnes vychází na ${usdK(FC.trendAt(FC.asof))} a roste zhruba o ${pctInt(FC.trendGrowth1y)} ročně (tempo se s časem zpomaluje). Cena je teď na ${pctInt(Math.exp(FC.plx))} trendu; ještě níž vůči trendu byla jen v ${pctInt(FC.plxPct)} dnů historie. Za dva roky by trend byl kolem ${usdK(t2)}. To není předpověď: cena se od trendu v minulosti odchylovala i na roky a odhad z dat výše s tím počítá.`;
+  setText('magNote', `Výkyvy slábnou, protože klesá kolísavost: dnes je roční kolísavost kolem ${pctInt(FC.vol * Math.sqrt(365))}. Odhad z dat proto minulé výkyvy přepočítává podle dnešní kolísavosti, místo aby je opakoval v plné síle.`);
+}
+
+// ========================= CHOVÁNÍ TRHU (jen popis, v testu nepředpovídá) =========================
+let BEH = LS.get('btcCyklyBeh', null);
+const FNG_URL = 'https://api.alternative.me/fng/?limit=40';
+const BIN_URL = 'https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=31';
+const CMB_URL = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=AdrActCnt,FlowInExNtv,FlowOutExNtv,SplyExNtv,SplyCur,volume_reported_spot_usd_1d&frequency=1d&page_size=1000&start_time=';
+async function fetchBehaviour(force) {
+  if (!force && BEH && Date.now() - BEH.ts < 6 * 3600e3) return false;
+  const from = dObj(todayDn() - 400).toISOString().slice(0, 10);
+  const [fg, bn, cm] = await Promise.allSettled([getJson(FNG_URL), getJson(BIN_URL), getJson(CMB_URL + from, 15000)]);
+  const b = { ...(BEH || {}), ts: Date.now() }, avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  let got = false;
+  if (fg.status === 'fulfilled' && fg.value && Array.isArray(fg.value.data) && fg.value.data.length) {
+    const v = fg.value.data.map(x => +x.value).filter(isFinite); b.fng = v[0]; b.fng30 = avg(v.slice(0, 30)); got = true;
+  }
+  if (bn.status === 'fulfilled' && Array.isArray(bn.value) && bn.value.length > 10) {
+    const k = bn.value.slice(0, -1); let q = 0, t = 0; for (const c of k) { q += +c[7]; t += +c[10]; }
+    if (q > 0) { b.taker30 = t / q * 100; got = true; }
+  }
+  if (cm.status === 'fulfilled' && cm.value && Array.isArray(cm.value.data) && cm.value.data.length > 100) {
+    const R = cm.value.data, col = k => R.map(r => r[k] != null && r[k] !== '' ? +r[k] : null).filter(v => v != null);
+    const fin = col('FlowInExNtv'), fout = col('FlowOutExNtv'), ex = col('SplyExNtv'), sp = col('SplyCur'), aa = col('AdrActCnt'), vo = col('volume_reported_spot_usd_1d');
+    const m = Math.min(fin.length, fout.length);
+    if (m >= 30 && sp.length) b.netflow30 = (fin.slice(m - 30, m).reduce((x, y) => x + y, 0) - fout.slice(m - 30, m).reduce((x, y) => x + y, 0)) / sp[sp.length - 1] * 100;
+    if (ex.length > 91) b.exch90 = (ex[ex.length - 1] / ex[ex.length - 91] - 1) * 100;
+    if (aa.length > 200) b.aa = (avg(aa.slice(-30)) / avg(aa.slice(-365)) - 1) * 100;
+    if (vo.length > 200) b.vol = (avg(vo.slice(-30)) / avg(vo.slice(-365)) - 1) * 100;
+    got = true;
+  }
+  if (got) { BEH = b; LS.set('btcCyklyBeh', b); }
+  return got;
+}
+function renderBehaviour() {
+  const b = BEH || {}, has = v => v != null && isFinite(v);
+  const fgName = v => v <= 24 ? 'extrémní strach' : v <= 44 ? 'strach' : v <= 55 ? 'neutrální' : v <= 75 ? 'chamtivost' : 'extrémní chamtivost';
+  setText('behFng', has(b.fng) ? `${nf(b.fng)} ze 100 – ${fgName(b.fng)}` + (has(b.fng30) ? ` (30denní průměr ${nf(b.fng30)})` : '') : '—');
+  setText('behTaker', has(b.taker30) ? nf(b.taker30, 1) + ' % ' + (b.taker30 >= 50 ? '– převažují kupci' : '– převažují prodejci') : '—');
+  setText('behFlow', has(b.netflow30) ? pct(b.netflow30, 2) + ' zásoby ' + (b.netflow30 < 0 ? '– odliv z burz' : '– příliv na burzy') : '—');
+  setText('behExch', has(b.exch90) ? pct(b.exch90, 1) : '—');
+  setText('behAa', has(b.aa) ? pct(b.aa) + ' proti ročnímu průměru' : '—');
+  setText('behVol', has(b.vol) ? pct(b.vol) + ' proti ročnímu průměru' : '—');
+  setText('behUpd', b.ts ? 'Naposledy načteno ' + new Date(b.ts).toLocaleString('cs-CZ') + '. Zdroje: alternative.me (nálada), Binance (objemy nákupů a prodejů), Coin Metrics (burzy, adresy, objem).' : 'Data o chování trhu se zatím nepodařilo načíst.');
 }
 
 function renderCycle() {
@@ -577,6 +651,7 @@ function renderStatus() {
   const li = [];
   li.push(L && L.ts ? `Živá cena: ${L.src}, ${new Date(L.ts).toLocaleString('cs-CZ')}` : 'Živá cena: zatím nenačtena');
   li.push(`Denní cena a realizovaná cena: do ${ds(M.dataLast)} (vestavěná data do ${ds(dn(BTC_DATA.last))}, zbytek Coin Metrics${RECENT.ts ? ', ' + new Date(RECENT.ts).toLocaleString('cs-CZ') : ''})`);
+  li.push(BEH && BEH.ts ? `Chování trhu (nálada, objemy, burzy): ${new Date(BEH.ts).toLocaleString('cs-CZ')}` : 'Chování trhu: zatím nenačteno');
   li.push(`Bloky: ${nf(HB.height)} k ${new Date(HB.ts).toLocaleString('cs-CZ')} (mempool.space)`);
   $('dataStatus').innerHTML = li.map(t => `<li>${t}</li>`).join('');
 }
@@ -646,7 +721,7 @@ function renderAll() {
   checkPhase();
 }
 async function refreshAll(force) {
-  const r = await Promise.all([fetchPrice(), fetchDaily(force), fetchBlocks()]);
+  const r = await Promise.all([fetchPrice(), fetchDaily(force), fetchBlocks(), fetchBehaviour(force)]);
   renderAll();
   if (r[0]) { checkAth(); checkZone(); }
 }
@@ -732,7 +807,7 @@ if (IS_TAURI) tauri('set_close_to_tray', { enabled: !!S.tray });
 setInterval(tickCd, 1000);
 setInterval(() => { renderOverview(); renderCycleCard($('phaseBig'), true); checkPhase(); }, 60e3);
 setInterval(async () => { if (await fetchPrice()) { renderAll(); checkAth(); checkZone(); } }, 5 * 60e3);
-setInterval(async () => { const r = await Promise.all([fetchDaily(false), fetchBlocks()]); if (r[0] || r[1]) renderAll(); }, 30 * 60e3);
+setInterval(async () => { const r = await Promise.all([fetchDaily(false), fetchBlocks(), fetchBehaviour(false)]); if (r[0] || r[1] || r[2]) renderAll(); }, 30 * 60e3);
 if (!IS_TAURI && 'Notification' in window && Notification.permission === 'default') document.addEventListener('click', () => Notification.requestPermission(), { once: true });
 if (!IS_TAURI && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(e => console.warn('[PWA] service worker', e)));
