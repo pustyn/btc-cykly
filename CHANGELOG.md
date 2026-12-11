@@ -5,6 +5,14 @@ Všechny významné změny v projektu BTC Cykly jsou zaznamenány zde.
 Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/),
 projekt používá [Semantic Versioning](https://semver.org/lang/cs/).
 
+## [2.2.1] - 2026-12-11
+
+### 🎨 Změněno
+- Pruh „Ukazatele dna" na přehledu je čitelnější: dílky jsou seřazené a barevné (zelená = ano, oranžová = napůl, červená = ne) a text vedle má stejné barvy. Dřív byly „napůl" dílky vyplněné jen z poloviny a vypadalo to jako chyba vykreslení.
+
+### 🔧 Technické
+- Cache verze v service workeru: `btc-cykly-v2.2.1`
+
 ## [2.2.0] - 2026-12-11
 
 ### ✨ Přidáno

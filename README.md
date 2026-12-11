@@ -1,10 +1,14 @@
 # BTC Cykly — PWA (Progressive Web App)
 
-**Aktuální verze: v2.2.0** • Vydáno: 2026-12-11
+**Aktuální verze: v2.2.1** • Vydáno: 2026-12-11
 
 Webová verze BTC Cykly, instalovatelná na **Android, iOS i desktop** přes „Přidat na plochu“. Od verze 2.0.0 je tato složka **jediný frontend** – zobrazuje ji i Windows aplikace.
 
 ## 📜 Changelog
+
+### v2.2.1 (2026-12-11)
+- 🎨 Čitelnější pruh ukazatelů dna na přehledu (zelená = ano, oranžová = napůl, červená = ne)
+- 🔄 Cache verze: btc-cykly-v2.2.1
 
 ### v2.2.0 (2026-12-11)
 - 🔍 **Nové:** přiblížení a posun v obou grafech (kolečko, tažení, dva prsty, dvojklik vrací pohled)
@@ -160,7 +164,7 @@ Když upravíš kód:
 
 1. Změň verzi cache v `service-worker.js`:
    ```javascript
-   const CACHE_NAME = 'btc-cykly-v2.2.0';  // zvedni číslo
+   const CACHE_NAME = 'btc-cykly-v2.2.1';  // zvedni číslo
    ```
 2. Zvedni číslo verze i na ostatních místech (seznam je v `CLAUDE.md` v kořeni projektu, sekce 4.3) a doplň `CHANGELOG.md`
 3. Nahraj obsah této složky do repozitáře `pustyn/btc-cykly`:
@@ -230,7 +234,7 @@ Pak vydej novou verzi podle kroků výše.
 
 ## 🎯 Aktuální verze
 
-**v2.2.0** — Přibližovací grafy s vlastním rozsahem; odhad ceny z dat se zpětným testem
+**v2.2.1** — Přibližovací grafy s vlastním rozsahem; odhad ceny z dat se zpětným testem
 
 > Detailní changelog viz nahoře v sekci 📜 Changelog.
 

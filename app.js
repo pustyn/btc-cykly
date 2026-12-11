@@ -503,8 +503,10 @@ function renderOverview() {
     setText('vZone', 'Držet a čekat');
     setText('vWhy', `Cena je nad realizovanou cenou (${usd(now.rp)}) a mimo prodejní okno. Další prodejní okno podle modelu začíná ${ds(sellNext)}.`);
   }
-  setText('vScore', ind.ok + ' ano · ' + ind.half + ' napůl · ' + ind.no + ' ne');
-  $('vDots').innerHTML = ind.rows.map(r => `<i class="${r.s}" title="${r.n}"></i>`).join('');
+  // Sedm ukazatelů dna: dílky seřazené ano → napůl → ne, barvy stejné jako v textu vedle
+  $('vScore').innerHTML = `<span class="st ok">${ind.ok} ano</span> · <span class="st half">${ind.half} napůl</span> · <span class="st no">${ind.no} ne</span>`;
+  const ORD = { ok: 0, half: 1, no: 2 }, LAB = { ok: 'ano', half: 'napůl', no: 'ne' };
+  $('vDots').innerHTML = ind.rows.slice().sort((a, b) => ORD[a.s] - ORD[b.s]).map(r => `<i class="${r.s}" title="${r.n}: ${LAB[r.s]}"></i>`).join('');
   // KPI
   const top = M.p[M.topI];
   setText('kDd', pct((now.p / top - 1) * 100)); setText('kDdSub', `vrchol ${usd(top)} · ${ds(M.s0 + M.topI)}, ${days(td - (M.s0 + M.topI))}`);

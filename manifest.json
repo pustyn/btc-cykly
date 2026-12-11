@@ -1,7 +1,7 @@
 {
   "name": "BTC Cykly",
   "short_name": "BTC Cykly",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Bitcoin cyklus 1064/364, kdy nakupovat a prodávat podle modelu, Power Law a odpočet do halvingu – živá data, česky.",
   "start_url": "./index.html",
   "scope": "./",

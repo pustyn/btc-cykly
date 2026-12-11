@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; }
 .v-score-lbl { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 6px; }
 .dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .dots i { height: 10px; border-radius: 4px; background: var(--surface-2); }
-.dots i.ok { background: var(--buy-t); } .dots i.half { background: linear-gradient(90deg, var(--buy-t) 50%, var(--surface-2) 50%); }
+.dots i.ok { background: var(--buy-t); } .dots i.half { background: var(--orange); } .dots i.no { background: var(--sell-t); }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
 .kpi { padding: 14px 16px; }
