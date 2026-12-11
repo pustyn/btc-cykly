@@ -1,10 +1,19 @@
 # BTC Cykly — PWA (Progressive Web App)
 
-**Aktuální verze: v1.1.1** • Vydáno: 2026-11-11
+**Aktuální verze: v2.0.0** • Vydáno: 2026-12-11
 
-Webová verze BTC Cykly aplikace, instalovatelná na **Android, iOS i desktop** přes "Přidat na plochu".
+Webová verze BTC Cykly, instalovatelná na **Android, iOS i desktop** přes „Přidat na plochu“. Od verze 2.0.0 je tato složka **jediný frontend** – zobrazuje ji i Windows aplikace.
 
 ## 📜 Changelog
+
+### v2.0.0 (2026-12-11)
+- 🎨 **Kompletní redesign**: šest záložek (Přehled, Graf, Nákup a prodej, Cyklus, Halving, Nastavení), na mobilu spodní lišta
+- ✨ **Nové:** model „kdy nakupovat a kdy prodávat“ převzatý z artefaktu – verdikt zóny, 7 ukazatelů dna počítaných živě, zpětný test, scénáře do 2034
+- ✨ **Nové:** jeden velký graf se zapínatelnými vrstvami (Power Law, realizovaná cena, 200týdenní průměr, zóny, halvingy, scénáře)
+- ✨ **Nové:** halving z živé výšky bloku (mempool.space), kalendář 33 halvingů se signálem ±500 dní
+- ✨ **Nové:** cena v Kč, kontrola Lukyho cyklu proti minulým vrcholům a dnům
+- 🔧 Denní data od roku 2010 z Coin Metrics (cena + realizovaná cena), soubory `app.css`, `app.js`, `data.js`
+- 🔄 Cache verze: btc-cykly-v2.0.0
 
 ### v1.1.1 (2026-11-11)
 - 🔄 Graf Power Law se udržuje aktuální sám: živá cena jako poslední bod, historie se obnovuje každou hodinu a hromadí se v zařízení
@@ -39,7 +48,10 @@ Webová verze BTC Cykly aplikace, instalovatelná na **Android, iOS i desktop** 
 
 ```
 BTC_Cykly_PWA/
-├── index.html              # Hlavní aplikace
+├── index.html              # Kostra aplikace (sekce, meta CSP)
+├── app.css                 # Vzhled (témata, velikosti písma, mobil)
+├── app.js                  # Logika: modely, grafy, živá data, Windows most
+├── data.js                 # Generovaná denní data od 2010 (tools/gen_btc_data.py)
 ├── manifest.json           # PWA metadata (jméno, ikony, barvy)
 ├── service-worker.js       # Offline support
 ├── icons/                  # Ikony 16-512 px
@@ -135,7 +147,7 @@ Když upravíš kód:
 
 1. Změň verzi cache v `service-worker.js`:
    ```javascript
-   const CACHE_NAME = 'btc-cykly-v1.1.1';  // zvedni číslo
+   const CACHE_NAME = 'btc-cykly-v2.0.0';  // zvedni číslo
    ```
 2. Zvedni číslo verze i na ostatních místech (seznam je v `CLAUDE.md` v kořeni projektu, sekce 4.3) a doplň `CHANGELOG.md`
 3. Nahraj obsah této složky do repozitáře `pustyn/btc-cykly`:
@@ -147,25 +159,24 @@ Když upravíš kód:
 > drží v cache. Pomůže změna `CACHE_NAME`, nebo v DevTools → **Application** →
 > **Service Workers** → **Unregister** a **Clear storage**.
 
-### Obnova historie ceny v grafu Power Law
+### Obnova vestavěných dat
 
-Graf kreslí skutečnou cenu BTC z dat vestavěných v `index.html` a novější dny si
-doplňuje sám (CoinGecko, v nouzi blockchain.info). Běžně se o to není potřeba starat.
-Při vydávání nové verze je ale dobré vestavěná data obnovit, aby graf byl úplný
-i offline a při první instalaci. V kořeni projektu spusť:
+Grafy a ukazatele počítají z denních dat v `data.js` (cena a realizovaná cena od roku
+2010). Novější dny si aplikace doplňuje sama z Coin Metrics a živou cenu z CoinGecko,
+takže běžně se o nic starat nemusíš. Při vydání nové verze je dobré `data.js` obnovit,
+aby byla data úplná i offline a hned po instalaci. V kořeni projektu spusť:
 
 ```bash
-python tools/gen_btc_hist.py
+python tools/gen_btc_data.py
 ```
 
-Skript stáhne denní ceny z blockchain.info a přepíše data v PWA i ve Windows verzi.
 Pak vydej novou verzi podle kroků výše.
 
 ## 🔍 Test offline režimu
 
 1. Otevři aplikaci v Chrome
 2. Vypni Wi-Fi/data
-3. Reload stránky → měla by stále fungovat (kromě live BTC ceny z API); graf Power Law ukáže historii z vestavěných dat
+3. Reload stránky → aplikace funguje dál z vestavěných a naposledy stažených dat; místo živé ceny ukáže poslední denní závěr
 
 ## 🐛 Troubleshooting
 
@@ -190,20 +201,20 @@ Pak vydej novou verzi podle kroků výše.
 
 ## 📊 Co aplikace umí
 
-- 📈 4letý Bitcoin cyklus (1064 dní býk + 364 dní medvěd)
-- 📉 Power Law model (kalibrován na Bitbo live chart) se skutečnou historií ceny BTC od roku 2010
-- 🔻 Přehled období, kdy cena klesla pod support (dno koridoru)
-- 💹 Živá cena BTC z CoinGecko (obnova každých 5 minut), poslední ATH a vzdálenost od něj
-- 🔔 Notifikace při překonání ATH a při změně fáze cyklu
-- 🎨 Tři témata (tmavé, světlé, OLED) a tři velikosti písma
-- 🔪 Halving countdown
-- 🌍 Vizuální časová osa pro budoucí cykly
-- 💾 Lokální ukládání nastavení (localStorage)
+- 🎯 Verdikt modelu: nákupní zóna / držet / prodejní zóna, se 7 ukazateli dna (MVRV, Mayer, 200týdenní průměr, Pi Cycle Bottom…)
+- 💹 Živá cena v USD i Kč (CoinGecko, záloha Kraken), rekord a vzdálenost od něj
+- 📈 Velký graf 2010–2040 s vrstvami: Power Law, realizovaná cena, 200týdenní průměr, zóny, halvingy, scénáře do 2034
+- 📉 Přehled období, kdy cena klesla pod support Power Law
+- 🔄 Lukyho cyklus 1064 / 364 s odpočtem a kontrolou proti minulým cyklům
+- ⛏️ Halving z živé výšky bloku, kalendář 33 halvingů se signálem ±500 dní
+- 🧪 Zpětný test pravidel a pravidelnost cyklů počítané z dat
+- 🔔 Upozornění na nový rekord, změnu fáze cyklu a změnu zóny modelu
+- 🎨 Tři témata a tři velikosti písma, mobilní spodní lišta
 - 📴 Offline režim přes service worker
 
 ## 🎯 Aktuální verze
 
-**v1.1.1** — Graf Power Law se skutečnou historií ceny, který se sám udržuje aktuální
+**v2.0.0** — Redesign a sloučení s modelem nákupu a prodeje, živé ukazatele a halving z výšky bloku
 
 > Detailní changelog viz nahoře v sekci 📜 Changelog.
 

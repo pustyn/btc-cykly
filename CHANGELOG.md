@@ -5,6 +5,40 @@ Všechny významné změny v projektu BTC Cykly jsou zaznamenány zde.
 Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/),
 projekt používá [Semantic Versioning](https://semver.org/lang/cs/).
 
+## [2.0.0] - 2026-12-11
+
+Sloučení aplikace s artefaktem „BTC: nákup a prodej“ a kompletní redesign.
+
+### ✨ Přidáno
+- Verdikt modelu na přehledu: nákupní zóna (MVRV pod 1) / držet / prodejní zóna (500–560 dní po halvingu nebo přehřátý trh)
+- Sedm ukazatelů dna počítaných živě z dat a porovnaných s dny 2015, 2018 a 2022: dní od vrcholu, dní do halvingu, propad, MVRV, cena / 200týdenní průměr, Mayer, Pi Cycle Bottom
+- Záložka **Nákup a prodej**: plán modelu, pravidelnost časování, slábnutí výkyvů, zpětný test, scénáře do roku 2034, limity a daně v ČR
+- Jeden velký log graf 2010–2040 se zapínatelnými vrstvami a rozsahy; mini graf posledních dvou let na přehledu
+- Realizovaná cena a MVRV z Coin Metrics Community (denně, zdarma)
+- Halving podle živé výšky bloku z mempool.space, průběh epochy, kalendář všech 33 halvingů se signálem ±500 dní
+- Cena v korunách, změna za 24 h, záloha ceny z Krakenu
+- Kontrola Lukyho cyklu proti skutečným vrcholům a dnům 2013–2022 a upozornění, když se trh za modelem zpožďuje
+- „Co přijde dál“ – přehled nejbližších událostí podle modelů
+- Upozornění na změnu zóny modelu
+
+### 🎨 Změněno
+- Nový vzhled: šest záložek, velká čísla, systémové písmo, na mobilu spodní navigační lišta
+- Jediný frontend pro web i Windows (`BTC_Cykly_PWA`); Tauri už nemá vlastní kopii `index.html`
+- Frontend rozdělen na `index.html`, `app.css`, `app.js` a generovaný `data.js`
+- Vestavěná historie je denní (dříve týdenní) a obsahuje i realizovanou cenu
+- Tray menu „Nastavení“ a „O aplikaci“ míří na nový panel
+
+### 🗑️ Odstraněno
+- Padající ₿ animace na pozadí
+- Posuvníky grafu (nahrazeny tlačítky rozsahu)
+- Odhad ceny ATH z horní hrany Power Law v tabulce cyklů (byl zavádějící)
+- Zdroj blockchain.info a skript `tools/gen_btc_hist.py` (nahrazeny `tools/gen_btc_data.py`)
+
+### 🔧 Technické
+- CSP: přidány `community-api.coinmetrics.io`, `mempool.space`, `api.kraken.com`; odebrán `api.blockchain.info`
+- Nové klíče `localStorage`: `btcCyklyLive`, `btcCyklyDaily2`, `btcCyklyBlocks`, `btcCyklyZone`; nastavení `btcCykly` zůstává kompatibilní
+- Cache verze v service workeru: `btc-cykly-v2.0.0`
+
 ## [1.1.1] - 2026-11-11
 
 ### 🎨 Vylepšeno
